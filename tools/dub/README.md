@@ -1,22 +1,43 @@
 # 配音
 
-`台本.txt` 是配音用的台词，每行写明人物、语气和念法；`cast.py` 定每个角色的嗓音和每种语气的演法；其余是工具。
-语音由 [Kokoro-82M v1.1-zh](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh)（Apache 2.0）合成。模型本身语气平直，所以 `dub.py` 把它拆成三段，在中间按语气改写每个字的长短和音高，再做共鸣、均衡和响度。
+`台本.txt` 是配音用的台词，每行写明人物、语气、怎么演；`cast.py` 是十五个角色的嗓音描述和后期；其余是工具。
+
+声音由 [Qwen3-TTS-12Hz-1.7B-VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign)（Apache 2.0）合成。它凭文字描述造嗓子，不需要也没有用任何真人的录音。每个角色先按描述试音若干条，选定的那条存在 `嗓音.json`，叫作底子；此后每句台词都接着底子往下说，所以全片是同一副嗓子，而每句怎么演另由台本里的提示决定。悟空另有动怒和使诈两条底子，说书人另有低沉的一条，按语气选用（`cast.py` 里的 `MOOD`）。
 
 ## 准备（只做一次）
 
 ```bash
-pip install onnx onnxruntime numpy scipy soundfile pypinyin jieba      # 另需 ffmpeg 和 node
-curl -LO https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_1.tar.bz2
-tar xf kokoro-multi-lang-v1_1.tar.bz2
-python3 prepare.py kokoro-multi-lang-v1_1 模型
+pip install torch transformers==4.57.3 qwen-tts openvino sherpa-onnx pypinyin praat-parselmouth numpy scipy soundfile      # 另需 ffmpeg 和 node
 ```
+
+- `模型/`：Qwen3-TTS-12Hz-1.7B-VoiceDesign 的全部文件。
+- `评分/`：[SenseVoice](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models) 的 `model.int8.onnx`、`tokens.txt`，和 [CAM++ 中文声纹](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models)，改名 `cam.onnx`。
+
+不需要显卡。四核 CPU、16 GB 内存，录一秒声音约需两秒，其中一半用来解码。
 
 ## 改一句
 
-1. 改 `台本.txt` 里那一行。标注的写法见文件开头，例如 `嚼{jiao2}碎` 正音、`*字` 重读、`字~` 拖长、行首 `^` 笑。
-2. `python3 dub.py 模型 录音`：只重新合成改过的句子。`--only 正则` 可以只合成一部分，正则匹配“场_句 人物 语气”，例如 `--only 'rulai_4 '`、`--only 悟空`。
-3. `python3 pack.py 录音`：压成 MP3，写进 `voice/`。
-4. `node ../check.js`：核对台本与影片是否一致、每句放不放得下。
+1. 改 `台本.txt` 里那一行。读错的字在后面用花括号写一个同音字，例如 `看{刊}马`；行首花括号是笑声，例如 `{哈哈哈哈！}`。
+2. `python3 record.py 模型 录音 --only 'rulai_4 ' --n 4`：给这一句录四条。正则匹配“场_句 人物 语气”。
+3. `python3 choose.py 录音 评分 --only 'rulai_4 '`：听写、比嗓音、量长短，挑最好的一条，写进 `录音/选用.json`。人耳另有主意时直接改这个文件。
+4. `python3 master.py 录音 成品`：修剪、均衡、响度。
+5. `python3 fit.py 成品 --write`：重排每句的起始秒。台词比画面长的地方，画面放慢一点等它说完；仍嫌长的句子略微加快，倍数写进 `语速.json`。如果它有改动，再运行一次 `master.py`。
+6. `python3 pack.py 成品`：压成 MP3，写进 `voice/`。
+7. `node ../check.js`：核对台本与影片是否一致、每句放不放得下。
 
-句子变长、放不下时，运行 `python3 fit.py 录音 --write`。它按整场统筹，起句前后略挪，仍放不下才加快语速，并改好场景文件里的起始秒；然后重做第 2 到第 4 步。
+`节拍.json` 是最初按画面编排的时间，机位、动作、音效都按它走；改了场景的镜头长短，这里也要改。
+
+## 换一副嗓子
+
+改 `cast.py` 里的描述，然后：
+
+```bash
+python3 record.py 模型 录音 --cast 悟空 --n 16       # 试音十六条
+python3 record.py 模型 录音 --adopt 试音_悟空_3      # 选定一条，写进 嗓音.json
+```
+
+再把这个角色的台词全部重录。录好的某一句情绪特别到位，也可以拿来作这种情绪的底子：
+
+```bash
+python3 record.py 模型 录音 --adopt rulai_1_2 --as 悟空·怒
+```

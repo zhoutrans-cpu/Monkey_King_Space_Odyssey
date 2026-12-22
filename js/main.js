@@ -14,14 +14,14 @@
 
   const elS = $('#sub'), elC = $('#card'), elP = $('#place'), elT = $('#title'), elE = $('#end'); let subK = '', cardK = '';
   function overlay(i, t) {
-    const s = SCENES[i], l = s.lines.find(l => t >= l[0] && t < l[3]), k = l ? i + '|' + l[0] : '';
+    const s = SCENES[i], b = toBeat(s.hold, t), l = s.lines.find(l => t >= l[0] && t < l[3]), k = l ? i + '|' + l[0] : '';
     if (k !== subK) { subK = k; if (l) { elS.innerHTML = l[1] === N ? `<p class="n">${esc(l[2])}</p>` : `<p><b>${esc(l[1])}</b>${esc(l[2])}</p>`; } elS.classList.toggle('on', !!l && F.sub); }
     const c = F.started && s.first && t > .7 && t < 6 ? s.id : ''; if (c !== cardK) { cardK = c; if (c) elC.innerHTML = `<i>${esc(s.ch)}</i><strong>${esc(s.title)}</strong>`; elC.classList.toggle('on', !!c); }
-    const p = F.started && i > 0 && t > .9 && t < 4.6; if (p) elP.textContent = s.place; elP.classList.toggle('on', p); elT.classList.toggle('on', F.started && i === 0 && t > 15 && t < 19.4); elE.classList.toggle('on', i === SCENES.length - 1 && t > 58.2); return l;
+    const p = F.started && i > 0 && t > .9 && t < 4.6; if (p) elP.textContent = s.place; elP.classList.toggle('on', p); elT.classList.toggle('on', F.started && i === 0 && b > 15 && b < 19.4); elE.classList.toggle('on', i === SCENES.length - 1 && b > 58.2); return l;
   }
   function draw() {
     const i = at(F.t), s = SCENES[i], t = Math.min(F.t - s.t0, s.dur - .001); if (i !== F.idx) { F.idx = i; mark(i); if (!cache.has(i)) F.slow = 1; } const l = overlay(i, t); G.uTime.value = t + i * 3; const S = get(i); if (!W0) size(); const fl = S.tick(t, W0 / H0, l && l[1] !== N ? l[1] : null, l ? Voice.mouth(s.id, s.lines.indexOf(l), t - l[0]) : 0);
-    const fade = Math.max(1 - clamp(t / .6), i === SCENES.length - 1 ? ramp(t, 57.4, 59) * .62 + ramp(t, 61, 62) * .38 : clamp((t - s.dur + .45) / .45)); post.render(S.scene, S.cam, { fade: F.started ? fade : 0, flash: fl * .7, exp: S.env.exp || 1 });
+    const fade = Math.max(1 - clamp(t / .6), i === SCENES.length - 1 ? ramp(toBeat(s.hold, t), 57.4, 59) * .62 + ramp(toBeat(s.hold, t), 61, 62) * .38 : clamp((t - s.dur + .45) / .45)); post.render(S.scene, S.cam, { fade: F.started ? fade : 0, flash: fl * .7, exp: S.env.exp || 1 });
     return S;
   }
   F.draw = draw; F.seek = t => { F.t = clamp(t, 0, TOTAL - .02); Sound.flush(); Voice.stop(); Voice.hold = performance.now() + 160; need = true; };

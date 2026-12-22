@@ -16,7 +16,7 @@ film.forEach((o, i) => {
 });
 // 配音
 const V = vm.createContext({ Voice: { raw: {}, add(o) { Object.assign(this.raw, o); } } }); vm.runInContext(fs.readFileSync(path.join(root, 'voice/index.js'), 'utf8') + ';this.DUB=DUB', V); for (const f of V.DUB.files) vm.runInContext(fs.readFileSync(path.join(root, `voice/${f}.js`), 'utf8'), V);
-const said = {}; let sc = '', k = 0; for (const l of fs.readFileSync(path.join(__dirname, 'dub/台本.txt'), 'utf8').split('\n')) { if (l.startsWith('==')) { sc = l.slice(2).trim(); k = 0; } else if (l && l[0] !== '#') { const [who, , ...x] = l.split('|'); said[sc + '_' + k++] = who + '|' + x.join('|').replace(/\{[^}]*\}|[/*~_^]/g, ''); } }
+const said = {}; let sc = '', k = 0; for (const l of fs.readFileSync(path.join(__dirname, 'dub/台本.txt'), 'utf8').split('\n')) { if (l.startsWith('==')) { sc = l.slice(2).trim(); k = 0; } else if (l && l[0] !== '#') { const [who, , , t] = l.split('|'); said[sc + '_' + k++] = who + '|' + t.replace(/\{[^}]*\}/g, ''); } }
 let sec = 0; film.forEach(o => o.lines.forEach((l, i) => {
   const id = o.id + '_' + i, v = V.DUB.line[id], end = o.lines[i + 1] ? o.lines[i + 1][0] : o.dur - .2; if (!v || !V.Voice.raw[id]) return bad.push(`${id}：没有配音`); sec += v[0];
   if (said[id] !== l[1] + '|' + l[2]) bad.push(`${id}：配音台本与台词不一致`); if (l[0] + v[0] > end) bad.push(`${id}：配音 ${v[0]} 秒，放不下，差 ${(l[0] + v[0] - end).toFixed(2)} 秒`);
