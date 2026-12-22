@@ -151,12 +151,14 @@ function wukong(o = {}) {
       b.add(Sph(.027, 10, 8), C.ink, { p: [s * .076, .262, .246], s: [.9, 1.1, .5] });
       b.add(Taper([[s * .034, .309, .236], [s * .07, .33, .236], [s * .11, .341, .216], [s * .143, .336, .19]], .0135, .007, 12, 7), 0x4a2212);      // 墨眉：贴着眉骨，眉梢收圆，不外翘
       b.add(Sph(.075, 14, 10), fur, { p: [s * .245, .22, -.02], s: [.4, 1.15, .9] }); b.add(Sph(.05, 12, 8), C.pink, { p: [s * .262, .22, .005], s: [.4, 1.1, .8] });
-      for (let i = 0; i < 4; i++) b.add(new T.ConeGeometry(.042, .15, 6), mix(C.fur, C.fur2, .3), { p: [s * (.185 + i * .006), .17 - i * .045, .055 - i * .012], r: [.25, 0, -s * (1.95 + i * .26)] });      // 腮毛
+      for (let i = 0; i < 4; i++) { const y = .165 - i * .042, x = .2 - i * .022; b.add(Taper([[s * x, y, .05 - i * .01], [s * (x + .034), y - .03, .036 - i * .012], [s * (x + .046), y - .075, .016 - i * .014]], .034, .013, 6, 6), i % 2 ? fur : mix(C.fur, C.fur2, .14)); }      // 腮毛：顺着脸颊往下伏，梢头是圆的
       b.add(Sph(.014, 8, 6), 0x7a2c1c, { p: [s * .022, .17, .262] });
     }
     b.add(Sph(.035, 10, 8), 0xe89a72, { p: [0, .185, .245], s: [1.1, .7, .7] });
     b.add(Tube([[-.09, .115, .225], [-.04, .092, .258], [0, .098, .264], [.04, .092, .258], [.09, .115, .225]], .008, 12, 5), 0x6a1c14);
-    for (let i = 0; i < 7; i++) b.add(new T.ConeGeometry(.045, .16, 6), fur, { p: [(i - 3) * .045, .43 - Math.abs(i - 3) * .014, -.02], r: [-.3, 0, -(i - 3) * .22] });
+    if (!crown && fit !== 'official') for (let j = 0; j < 4; j++) for (let i = 0; i < 5 - j % 2; i++) {      // 顶毛：一绺绺贴着头皮向后伏倒，不竖起来
+      const f = (i - 2 + j % 2 * .5) * .27, on = (h, o) => V(Math.sin(f) * .24, Math.cos(f) * Math.cos(h) * .247, -Math.cos(f) * Math.sin(h) * .23).multiplyScalar(o).add(V(0, .2, -.02)).toArray(), h = -.42 + j * .3; b.add(Taper([on(h, .97), on(h + .22, 1.05), on(h + .46, 1.075)], .036, .014, 6, 6), (i + j) % 2 ? fur : mix(C.fur, C.fur2, .1));
+    }
   }));
   if (crown) {
     const cr = bake(b => {
@@ -178,7 +180,7 @@ function wukong(o = {}) {
       }
     }); cr.position.y = .024; a.head.add(cr);
     // 雉翎插在冠后，头怎么低，翎子都向后拖着，不会直竖起来
-    a.plume = new T.Group(); a.plume.position.set(0, .494, -.17); const m = bake(b => { for (const s of [1, -1]) plume(b, [[s * .055, .47, -.17], [s * .085, .59, -.38], [s * .15, .66, -.72], [s * .24, .6, -1.12], [s * .33, .38, -1.48]], s); }); m.position.set(0, -.47, .17); a.plume.add(m); a.head.add(a.plume);
+    a.plume = new T.Group(); a.plume.position.set(0, .494, -.17); const m = bake(b => { for (const s of [1, -1]) plume(b, [[s * .045, .47, -.17], [s * .065, .545, -.4], [s * .11, .565, -.74], [s * .18, .47, -1.12], [s * .25, .23, -1.45]], s); }); m.position.set(0, -.47, .17); a.plume.add(m); a.head.add(a.plume);
   }
   if (fit === 'official') a.head.add(bake(b => {      // 弼马温的冠：软脚幞头，两条软带垂在脑后，左右不出翅
     b.add(Lathe([[.235, 0], [.24, .08], [.2, .12], [.2, .24], [.1, .3], [0, .3]]), C.black, { p: [0, .345, -.03] }); b.add(Box(.08, .08, .02), C.jade, { p: [0, .397, .2] });

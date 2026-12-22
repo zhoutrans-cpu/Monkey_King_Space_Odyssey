@@ -28,11 +28,11 @@ function roofGeo(w, d, rise, up = .55, ribs = 26) {
   side(n2, (u, v) => [lerp(w, R, v), -u * d * (1 - v)]); side(n2, (u, v) => [-lerp(w, R, v), u * d * (1 - v)]);
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); g.rib = C2; g.R = R; return g;
 }
-function addRoof(b, y, w, d, rise, { c = 0xf0b02a, c2 = 0xb87812, up = .55, z = 0 } = {}) {
+function addRoof(b, y, w, d, rise, { c = 0xf0b02a, c2 = 0xb87812, up = .55, z = 0, chi = true } = {}) {      // chi 正脊两头的鸱吻；小庙不用，免得像一对牛角
   const g = roofGeo(w, d, rise, up); b.add(g, (v, i) => mix(g.rib[i * 2] ? c : c2, c2, .25 * (1 - g.rib[i * 2 + 1])), { p: [0, y, z], metal: .35 });
   b.add(Cap(.13, g.R * 2, 10), c, { p: [0, y + rise + .1, z], r: [0, 0, PI / 2], metal: .6 });
-  for (const s of [1, -1]) { b.add(Taper([[s * g.R, y + rise, z], [s * (g.R + .15), y + rise + .5, z], [s * (g.R - .2), y + rise + .85, z], [s * (g.R - .45), y + rise + .65, z]], .16, .04, 14, 8), c, { metal: .7 });
-    for (const q of [1, -1]) { const pts = []; for (let i = 0; i <= 8; i++) { const v = i / 8; pts.push([s * lerp(w, g.R, v), y + rise * Math.pow(v, 1.5) + up * (1 - v) ** 2 + .06, z + q * d * (1 - v)]); } pts.unshift([s * (w + .3), y + up + .45, z + q * (d + .3)]); b.add(Tube(pts, .09, 24, 7), c, { metal: .6 }); for (let i = 0; i < 3; i++) b.add(Sph(.09, 8, 6), C.gold, { p: [s * lerp(w, g.R, .06 + i * .07), y + rise * .02 + up * (1 - .06 - i * .07) ** 2 + .24, z + q * d * (.94 - i * .07)], s: [1, 1.5, 1], metal: .8 }); } }
+  for (const s of [1, -1]) { if (!chi) b.add(Sph(.17, 12, 10), c, { p: [s * (g.R + .03), y + rise + .12, z], s: [.8, 1.15, 1], metal: .6 }); else b.add(Taper([[s * g.R, y + rise, z], [s * (g.R + .15), y + rise + .5, z], [s * (g.R - .2), y + rise + .85, z], [s * (g.R - .45), y + rise + .65, z]], .16, .04, 14, 8), c, { metal: .7 });
+    for (const q of [1, -1]) { const pts = []; for (let i = 0; i <= 8; i++) { const v = i / 8; pts.push([s * lerp(w, g.R, v), y + rise * Math.pow(v, 1.5) + up * (1 - v) ** 2 + .06, z + q * d * (1 - v)]); } const e = chi ? 1 : .4; pts.unshift([s * (w + .3 * e), y + up + .45 * e, z + q * (d + .3 * e)]); b.add(Tube(pts, .09, 24, 7), c, { metal: .6 }); for (let i = 0; i < 3; i++) b.add(Sph(.09, 8, 6), C.gold, { p: [s * lerp(w, g.R, .06 + i * .07), y + rise * .02 + up * (1 - .06 - i * .07) ** 2 + .24, z + q * d * (.94 - i * .07)], s: [1, 1.5, 1], metal: .8 }); } }
   // 檐下斗拱与彩画
   b.add(Box(w * 1.72, .32, d * 1.72), v => v.y > 0 ? 0x1f6f78 : 0x22508a, { p: [0, y - .3, z] });
   const nx = Math.round(w * 1.7 / .8); for (let i = 0; i <= nx; i++) for (const q of [1, -1]) { b.add(Box(.22, .22, .42), i % 2 ? 0x2a8a6a : 0x2f6fae, { p: [(i / nx - .5) * w * 1.72, y - .06, z + q * d * .9] }); b.add(Box(.1, .12, .5), C.gold, { p: [(i / nx - .5) * w * 1.72, y - .3, z + q * d * .865], metal: .8 }); }
@@ -123,7 +123,7 @@ function lantern(b, x, y, z, s = 1) { b.add(Sph(.28 * s, 14, 10), 0xe8452a, { p:
 /* 大圣所变土地庙：口作门、齿作扇、舌作菩萨、眼作窗棂，旗竿竖在后面 */
 function monkeyTemple() {
   const g = new T.Group();
-  g.add(bake(b => { b.add(Box(2.6, 1.7, 1.8), 0xd9a878, { p: [0, .85, 0] }); b.add(Box(2.9, .2, 2.2), C.stone, { p: [0, .1, 0] }); addRoof(b, 1.95, 1.75, 1.35, 1.0, { c: 0x9a6a3a, c2: 0x5f3a20, up: .35 });
+  g.add(bake(b => { b.add(Box(2.6, 1.7, 1.8), 0xd9a878, { p: [0, .85, 0] }); b.add(Box(2.9, .2, 2.2), C.stone, { p: [0, .1, 0] }); addRoof(b, 1.95, 1.75, 1.35, 1.0, { c: 0x9a6a3a, c2: 0x5f3a20, up: .35, chi: false });
     b.add(Box(1.02, 1.1, .1), 0x5a1612, { p: [0, .72, .9] }); b.add(Tor(.55, .07, PI), 0xb85a3a, { p: [0, 1.22, .93] });
     for (const s of [1, -1]) for (let i = 0; i < 3; i++) b.add(Box(.13, .95, .06), 0xfffaf0, { p: [s * (.5 + i * .14), .7, 1.0 + i * .05], r: [0, -s * .5, 0] });    // 牙齿变门扇
     b.add(Cap(.13, .28), 0xd84a4a, { p: [0, .5, .92] }); b.add(Sph(.12), 0xe86a5a, { p: [0, .85, .93] }); b.add(Tor(.17, .02), C.gold, { p: [0, .86, .88], glow: .4 });      // 舌头变菩萨
