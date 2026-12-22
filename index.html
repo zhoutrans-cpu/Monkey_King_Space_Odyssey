@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>大闹天宫</title>
+<meta name="claude:search" content="《西游记》第四至七回“大闹天宫”三维动画短片，约十八分半，用 three.js 在浏览器中实时渲染，青绿山水与墨线勾边的国画风格。可播放、暂停、拖动进度、按幕次跳转，并对照剧本阅读台词。Monkey King, Havoc in Heaven, Journey to the West 3D animated film.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:MaShan;src:url(fonts/mashan.woff2) format("woff2");font-display:swap}
+@font-face{font-family:SongSC;src:url(fonts/song.woff2) format("woff2");font-display:swap}
+:root{color-scheme:dark;--ink:#1a0e0e;--paper:#f6e9d2;--red:#c8321e;--dim:#c9b397}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--ink);color:var(--paper);font:16px/1.6 SongSC,"Noto Serif SC","Songti SC",STSong,SimSun,serif;overflow:hidden;display:flex}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-width:44px;min-height:44px;padding:0}
+:focus-visible{outline:2px solid var(--paper);outline-offset:2px}
+[hidden]{display:none!important}
+#film{position:relative;flex:1;height:100%;overflow:hidden;user-select:none;-webkit-user-select:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .8s}
+.ready #cv{opacity:1}
+.idle.playing #film{cursor:none}
+
+/* 片头 */
+#poster{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:clamp(20px,5vw,64px);transition:opacity .7s;background:linear-gradient(100deg,rgba(26,14,14,.72),rgba(26,14,14,.12) 62%,rgba(26,14,14,0))}
+#poster h1{margin:0;font:400 clamp(72px,15vmin,168px)/1 MaShan,STKaiti,KaiTi,serif;writing-mode:vertical-rl;position:absolute;top:clamp(20px,6vh,64px);left:clamp(16px,5vw,64px);color:#fff3dc}
+#poster p{margin:0 0 18px;max-width:30em;text-wrap:balance}
+#poster div{display:flex;gap:12px;flex-wrap:wrap}
+#go,#read{padding:0 26px;height:52px;font-size:18px;border-radius:4px}
+#go{background:var(--red);color:#fff6e6}#go:hover{background:#dc4028}
+#read{background:rgba(246,233,210,.16)}#read:hover{background:rgba(246,233,210,.28)}
+body:not(.ready) #go{opacity:.5;pointer-events:none}
+.nogl #go{display:none}
+.started #poster{opacity:0;visibility:hidden;transition:opacity .7s,visibility 0s .7s}
+
+/* 字幕与题字 */
+#sub{position:absolute;left:0;right:0;bottom:max(7.5%,34px);display:flex;justify-content:center;padding:0 5vw;opacity:0;transition:opacity .18s,transform .3s;pointer-events:none}
+.started #sub.on{opacity:1}
+.started:not(.idle) #sub{transform:translateY(-52px)}
+#sub p{margin:0;max-width:34em;text-align:center;text-wrap:balance;font-size:clamp(17px,2.9vmin,30px);line-height:1.5;color:#fffaf0;background:rgba(26,14,14,.56);padding:.18em .8em .22em;border-radius:4px}
+#sub b{font-weight:400;color:#ffc98a;margin-right:.7em}#sub b::after{content:"："}
+#sub .n{color:#f3e3c6}
+#card{position:absolute;top:9%;left:max(5vw,20px);display:flex;flex-direction:row-reverse;gap:14px;align-items:flex-start;opacity:0;transition:opacity .9s;pointer-events:none;text-shadow:0 0 18px rgba(26,14,14,.55)}
+#card.on,#place.on,#title.on,#end.on{opacity:1}
+#card strong{writing-mode:vertical-rl;font:400 clamp(34px,7.6vmin,76px)/1.1 MaShan,STKaiti,KaiTi,serif;color:#fff6e2}
+#card i{writing-mode:vertical-rl;font-style:normal;background:var(--red);color:#fff3dc;padding:12px 5px;border-radius:3px;font-size:clamp(15px,2.4vmin,22px);line-height:1.2}
+#place{position:absolute;top:max(5%,18px);right:max(4vw,18px);opacity:0;transition:opacity .7s;font-size:clamp(14px,2.2vmin,20px);text-shadow:0 0 8px #1a0e0e,0 0 3px #1a0e0e;pointer-events:none}
+#title,#end{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;opacity:0;transition:opacity 1s;pointer-events:none;text-shadow:0 0 34px rgba(26,14,14,.6)}
+#title{padding-bottom:42vh}
+#title b,#end b{font:400 clamp(74px,22vmin,240px)/1.05 MaShan,STKaiti,KaiTi,serif;color:#fff3dc}
+#title span,#end span{font-size:clamp(15px,2.6vmin,24px)}
+
+/* 控制条 */
+#ctl{position:absolute;left:0;right:0;bottom:0;padding:26px max(14px,2vw) 6px;background:linear-gradient(transparent,rgba(26,14,14,.82));opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}
+.started #ctl{opacity:1;visibility:visible}.idle #ctl{opacity:0;visibility:hidden}
+#bar{position:relative;height:24px;cursor:pointer;touch-action:none}
+#segs{position:absolute;inset:9px 0;display:flex;gap:2px}
+#segs span{background:rgba(246,233,210,.32);border-radius:1px}#segs .now{background:rgba(246,233,210,.56)}#segs .c{margin-left:5px}
+#fill{position:absolute;left:0;top:9px;height:6px;background:var(--red);border-radius:1px;pointer-events:none}
+#fill::after{content:"";position:absolute;right:-7px;top:-4px;width:14px;height:14px;border-radius:50%;background:#fff3dc}
+#tip{position:absolute;bottom:26px;transform:translateX(-50%);white-space:nowrap;background:var(--ink);padding:3px 10px;border-radius:3px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .15s}
+@media(hover:hover){#bar:hover #tip{opacity:1}}
+#row{display:flex;align-items:center;gap:2px}
+#row svg{width:24px;height:24px;fill:currentColor;display:block;margin:auto}
+#row button{border-radius:4px;font-size:15px}#row button:hover{background:rgba(246,233,210,.16)}
+#row button[aria-pressed=false]{opacity:.55;text-decoration:line-through}
+#time{font-variant-numeric:tabular-nums;font-size:14px;margin:0 auto 0 8px;color:var(--dim);white-space:nowrap}
+#play .b{display:none}.playing #play .a{display:none}.playing #play .b{display:block}
+
+/* 剧本 */
+#side{width:0;height:100%;background:#26120f;overflow:hidden;transition:width .25s;flex:none}
+.toc #side{width:min(400px,42vw)}
+#side>div{width:min(400px,42vw);height:100%;display:flex;flex-direction:column}
+#side header{display:flex;justify-content:space-between;align-items:center;padding:8px 8px 8px 20px}
+#side h2{margin:0;font:400 30px/1.2 MaShan,STKaiti,KaiTi,serif}
+#toc{overflow-y:auto;padding:0 12px 40px;scrollbar-color:#6b3a2e transparent}
+#toc h3{margin:22px 8px 6px;font:400 24px/1.2 MaShan,STKaiti,KaiTi,serif;color:#ffb98a}
+#toc section{border-radius:4px;padding-bottom:6px}#toc .now{background:#3a1a15}
+#toc button{display:flex;width:100%;text-align:left;padding:5px 8px;border-radius:4px;gap:10px;min-height:0}
+#toc button:hover{background:rgba(246,233,210,.1)}
+#toc .sc{justify-content:space-between;font-size:17px;padding-block:9px;min-height:44px;align-items:center}
+#toc time{color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums}
+#toc .d{margin:0 8px 6px;color:var(--dim);font-size:14px}
+#toc .ln{font-size:15px;line-height:1.55}#toc .ln b{flex:none;width:4.6em;font-weight:400;color:#ffb98a}#toc .nar b{color:var(--dim)}
+@media(max-width:760px){.toc #side,#side>div{width:100%}.toc #side{position:absolute;inset:0;width:100%;z-index:5}#side>div{width:100vw}#row{gap:0}#row button{min-width:40px}#time{margin-left:2px;font-size:13px}#prev,#next{display:none}}
+@media(max-height:480px){#poster h1{font-size:23vh;top:12px}#poster{padding-left:34vh}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="film">
+  <canvas id="cv" aria-label="大闹天宫三维动画画面"></canvas>
+  <div id="title"><b>大闹天宫</b><span>据吴承恩《西游记》第四回至第七回</span></div>
+  <div id="card"></div><div id="place"></div><div id="sub" aria-live="off"></div>
+  <div id="end"><b>剧终</b><span>毕竟不知何年何月，方满灾殃</span></div>
+  <div id="poster"><h1>大闹天宫</h1><p id="msg">据《西游记》第四回至第七回。从弼马温到五行山，台词依原著。放映时有锣鼓声。</p><div><button id="go">开锣</button><button id="read">剧本</button></div></div>
+  <div id="ctl">
+    <div id="bar" role="slider" tabindex="0" aria-label="进度" aria-valuemin="0"><div id="segs"></div><div id="fill"></div><div id="tip"></div></div>
+    <div id="row">
+      <button id="play" aria-label="播放"><svg viewBox="0 0 24 24"><path class="a" d="M7 4l13 8-13 8z"/><path class="b" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+      <button id="prev" aria-label="上一场"><svg viewBox="0 0 24 24"><path d="M19 5v14l-10-7zM5 5h3v14H5z"/></svg></button>
+      <button id="next" aria-label="下一场"><svg viewBox="0 0 24 24"><path d="M5 5v14l10-7zM16 5h3v14h-3z"/></svg></button>
+      <span id="time"></span>
+      <button id="tocb" aria-expanded="false">剧本</button><button id="subb">字幕</button><button id="voice" title="借用本机的中文语音朗读台词">配音</button><button id="mute">声音</button>
+      <button id="full" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg></button>
+    </div>
+  </div>
+</main>
+<aside id="side" aria-label="剧本"><div><header><h2>剧本</h2><button id="tocx" aria-label="关闭剧本"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M5 5l14 14M19 5L5 19"/></svg></button></header><div id="toc"></div></div></aside>
+<script src="lib/three-0.160.0.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/actors.js"></script>
+<script src="js/sets.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/scenes1.js"></script>
+<script src="js/scenes2.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
