@@ -1,16 +1,20 @@
-/* audio.js —— 全部声音现场合成：锣、鼓、梆子、弹拨、笛、笙、钟，以及各种音效 */
+/* audio.js —— 全部声音现场合成：锣、鼓、梆子、弹拨、笛、笙、钟，以及各种音效；末尾是配音的播放 */
 const Sound = {
   on: true, vol: .8, last: null, key: '',
   init() {
     if (this.cx) return; const X = window.AudioContext || window.webkitAudioContext; if (!X) return; const c = this.cx = new X();
     this.out = c.createGain(); this.out.gain.value = this.on ? this.vol : 0; const cp = c.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 5; const tr = c.createGain(); tr.gain.value = .72; this.out.connect(cp).connect(tr).connect(c.destination);
-    this.bus = c.createGain(); this.bus.connect(this.out); this.mus = c.createGain(); this.mus.gain.value = .55; this.mus.connect(this.out);
+    const G1 = v => { const g = c.createGain(); g.gain.value = v; return g; };
+    this.dkS = G1(1); this.dkM = G1(1); this.dkS.connect(this.out); this.dkM.connect(this.out); this.bus = G1(1); this.bus.connect(this.dkS); this.mus = G1(.55); this.mus.connect(this.dkM); this.vox = G1(1.65); this.vox.connect(this.out);
     const n = c.sampleRate * 2.4, ir = c.createBuffer(2, n, c.sampleRate); for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2); }
-    const rv = c.createConvolver(); rv.buffer = ir; const rg = c.createGain(); rg.gain.value = .22; this.mus.connect(rv); this.bus.connect(rv); rv.connect(rg).connect(this.out);
+    const rv = c.createConvolver(); rv.buffer = ir; const rg = c.createGain(); rg.gain.value = .22; this.dkM.connect(rv); this.dkS.connect(rv); rv.connect(rg).connect(this.out);
+    const lp = f => { const b = c.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = f; return b; }; this.hall = c.createDelay(.1); this.hall.delayTime.value = .024; const hv = c.createConvolver(); hv.buffer = ir; this.hall.connect(lp(3600)).connect(hv).connect(this.vox);      // 人声用的殿堂回声
+    this.echo = c.createDelay(1); this.echo.delayTime.value = .29; const ef = G1(.36), el = lp(2400); this.echo.connect(el).connect(ef).connect(this.echo); el.connect(this.vox);      // 山谷回声
     const nb = this.nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.pl = {};
   },
   set(on, v) { this.on = on; if (v != null) this.vol = v; if (this.cx) this.out.gain.setTargetAtTime(on ? this.vol : 0, this.cx.currentTime, .03); },
   flush() { if (!this.cx) return; const c = this.cx; for (const b of ['bus', 'mus']) { const o = this[b]; const lv = b === 'mus' ? .55 : 1; o.gain.cancelScheduledValues(c.currentTime); o.gain.setTargetAtTime(0, c.currentTime, .03); o.gain.setTargetAtTime(lv, c.currentTime + .14, .03); } this.last = null; },
+  duck(on, t) { this.dkM.gain.setTargetAtTime(on ? .5 : 1, t, on ? .07 : .4); this.dkS.gain.setTargetAtTime(on ? .55 : 1, t, on ? .05 : .3); },      // 有人说话时压低锣鼓
   /* ---- 音源 ---- */
   tone(f, t, { a = .005, d = .4, v = .2, type = 'sine', f2, to = this.bus, det = 0 } = {}) { const c = this.cx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.detune.value = det; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0004, t + a + d); o.connect(g).connect(to); o.start(t); o.stop(t + a + d + .05); return o; },
   noise(t, { f = 1000, q = 1, d = .2, v = .3, f2, type = 'bandpass', a = .003, to = this.bus } = {}) { const c = this.cx, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.nb; s.loop = true; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); if (f2) b.frequency.exponentialRampToValueAtTime(f2, t + a + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0004, t + a + d); s.connect(b).connect(g).connect(to); s.start(t, Math.random()); s.stop(t + a + d + .05); },
@@ -62,7 +66,30 @@ const Sound = {
     for (const [q, n, v] of sfx) if (q > a && q <= b) this.fx(n, at(q), v); const M = this.MOOD[music]; if (M) { const sp = 60 / M.bpm / 4 * (M.bpm < 100 ? 2 : 1); for (let i = Math.max(0, Math.floor(a / sp)); i * sp <= b; i++) if (i * sp > a && i * sp < dur - .6) this.step(music, i, at(i * sp), sp); } this.last = b;
   },
 };
-/* 可选的配音：借用设备自带的中文语音 */
+/* 配音：录音在 voice/ 里（tools/dub 生成），按影片时间播放。拖动、暂停之后能从句子中间接上 */
 const Voice = {
-  on: false, get ok() { return 'speechSynthesis' in window; }, say(who, txt) { if (!this.on || !this.ok) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt.replace(/[“”]/g, '')); u.lang = 'zh-CN'; const v = speechSynthesis.getVoices().find(x => /zh[-_]CN|cmn/i.test(x.lang)); if (v) u.voice = v; const P = { 悟空: [1.45, 1.25], 如来: [.5, .9], 哪吒: [1.7, 1.1], 巨灵神: [.4, 1], 太上老君: [.7, .95], 观音: [1.25, .95], 红衣仙女: [1.5, 1.05], 旁白: [.95, 1.12] }[who] || [.85, 1.05];[u.pitch, u.rate] = P; speechSynthesis.speak(u); }, stop() { if (this.ok) speechSynthesis.cancel(); },
+  on: true, raw: {}, buf: new Map(), busy: new Set(), cur: null, hold: 0,
+  info(id, k) { return typeof DUB === 'undefined' ? null : DUB.line[id + '_' + k]; },      // [秒数, 混响, 回声, 开口大小（每 .05 秒一位）]
+  add(o) { Object.assign(this.raw, o); },
+  load() { if (typeof DUB === 'undefined') return; for (const f of DUB.files) { const s = document.createElement('script'); s.src = `voice/${f}.js`; s.async = false; document.head.append(s); } },
+  /* 说到第 t 秒时嘴张多大，0–1 */
+  mouth(id, k, t) { const v = this.info(id, k); if (!v) return .2 + .7 * Math.abs(Math.sin(t * 13) * Math.cos(t * 5.3)); const x = clamp(t * 20, 0, v[3].length - 1), i = Math.floor(x); return lerp(+v[3][i], +(v[3][i + 1] ?? 0), x - i) / 9; },
+  async ready(key) {      // 解码，最多留 24 句
+    if (this.buf.has(key) || this.busy.has(key) || !this.raw[key]) return; this.busy.add(key);
+    try { const b = atob(this.raw[key]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); this.buf.set(key, await Sound.cx.decodeAudioData(u.buffer)); if (this.buf.size > 24) this.buf.delete(this.buf.keys().next().value); } catch (e) { console.warn('配音解码失败', key, e); delete this.raw[key]; } this.busy.delete(key);
+  },
+  start(key, off = 0, when = Sound.cx.currentTime) {
+    const c = Sound.cx, b = this.buf.get(key), v = DUB.line[key], s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.setValueAtTime(off > .05 ? 0 : 1, when); g.gain.linearRampToValueAtTime(1, when + .03); s.connect(g).connect(Sound.vox);
+    if (v[1]) { const w = c.createGain(); w.gain.value = v[1]; g.connect(w).connect(Sound.hall); } if (v[2]) { const w = c.createGain(); w.gain.value = v[2]; g.connect(w).connect(Sound.echo); }
+    s.start(when, off); Sound.duck(true, when); return this.cur = { key, s, g, t0: when - off };
+  },
+  stop() { const v = this.cur; if (!v) return; const t = Sound.cx.currentTime; v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, .02); v.s.stop(t + .15); this.cur = null; Sound.duck(false, t); },
+  /* 正在说话时，按声音算出的影片时间；没人说话返回 null */
+  clock() { const v = this.cur, c = Sound.cx; return v && c.state === 'running' ? v.film + c.currentTime - v.t0 : null; },
+  /* 每帧一次：该说哪句、说到了哪里 */
+  tick(s, t) {
+    const c = Sound.cx; if (!c || c.state !== 'running') return; let k = -1; if (this.on) s.lines.forEach((l, i) => { const v = this.info(s.id, i); if (!v) return; if (t >= l[0] && t < l[0] + v[0] - .05) k = i; else if (l[0] > t && l[0] < t + 8) this.ready(s.id + '_' + i); });
+    if (k < 0) return this.stop(); const key = s.id + '_' + k, off = t - s.lines[k][0]; if (this.cur?.key === key && Math.abs(c.currentTime - this.cur.t0 - off) < .3) return;
+    this.stop(); if (!this.buf.has(key)) return this.ready(key); if (performance.now() > this.hold) this.start(key, off < .06 ? 0 : off).film = s.t0 + s.lines[k][0];
+  },
 };

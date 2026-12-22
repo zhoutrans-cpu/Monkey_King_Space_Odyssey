@@ -57,7 +57,7 @@ class Actor extends T.Group {
     this.arm = [1, -1].map(s => { const a = g(this.torso, s * L.shoX, L.sho, 0), e = g(a, 0, -L.up, 0), h = g(e, 0, -L.fo, 0); return { a, e, h, s }; });
     this.leg = [1, -1].map(s => { const a = g(this.body, s * L.hipX, 0, 0), e = g(a, 0, -L.th, 0); return { a, e, s }; });
     this.hL = this.arm[0].h; this.hR = this.arm[1].h; this.wp = new T.Group(); this.hR.add(this.wp); this.wpL = new T.Group(); this.hL.add(this.wpL);
-    this.name = o.name || ''; this.talkK = 0;
+    this.name = o.name || ''; this.talkK = 0;      // 说话时嘴张多大，0–1
   }
   /* keys=[[t,'pose'],...]：切换时交叉过渡 */
   pose(t, keys, fade = .3) {
@@ -74,9 +74,7 @@ class Actor extends T.Group {
     [P.aL, P.aR].forEach((a, i) => { const m = this.arm[i]; m.a.rotation.set(a[0], m.s * a[1], m.s * a[2]); m.e.rotation.x = a[3]; });
     [P.lL, P.lR].forEach((a, i) => { const m = this.leg[i]; m.a.rotation.set(a[0], 0, m.s * a[1]); m.e.rotation.x = a[2]; });
     this.wp.rotation.set(...P.wp);
-    const k = this.talkK; if (k) { this.head.rotation.x += Math.sin(G.uTime.value * 11) * .05 * k; }
-    this.jaw.rotation.x = k * (.12 + .28 * Math.abs(Math.sin(G.uTime.value * 13) * Math.cos(G.uTime.value * 5.3)));
-    if (this.mouth) this.mouth.scale.set(1, .25 + 1.3 * k * Math.abs(Math.sin(G.uTime.value * 12)), 1);
+    const k = this.talkK; this.head.rotation.x -= .07 * k; this.jaw.rotation.x = .42 * k; if (this.mouth) this.mouth.scale.set(1 - .12 * k, .25 + 1.45 * k, 1);
     if (this.trail) { this.updateMatrixWorld(true); }
   }
   at(x, y, z, ry) { this.position.set(x, y, z); if (ry !== undefined) this.rotation.y = ry; return this; }
@@ -123,6 +121,19 @@ function peachGeo(b, p, r = .1) {
 }
 const weapon = (n, ...a) => bake(b => WEAPON[n](b, ...a));
 
+/* 雉翎：一根细羽轴，两边是斜向梢头的羽枝，深浅相间；w 半宽 */
+function plume(b, pts, side = 1, { w = .044, n = 46 } = {}) {
+  const c = new T.CatmullRomCurve3(pts.map(p => V(...p))), P = [], I = [], K = [], q = V(), t = V(), sx = V(), nz = V(), up = V(side * .75, .1, .66).normalize();
+  const col = u => u > .95 ? 0x4a2214 : (u * 9) % 1 < .3 ? 0x6a3418 : (u * 9) % 1 < .42 ? 0xfff0cc : 0xe2a544;
+  for (let i = 2; i < n; i++) for (const e of [1, -1]) {      // 羽枝：每片一个薄菱形，互相叠压
+    const u = i / n, L = w * (1 - .6 * u) * Math.min(1, (1 - u) * 7 + .25) * Math.min(1, u * 9), o = P.length / 3; c.getPointAt(u, q); c.getTangentAt(u, t); sx.crossVectors(t, up).normalize().multiplyScalar(e); nz.crossVectors(sx, t).normalize();
+    for (const [x, y, z] of [[0, -.012, 0], [.55, .004, .0035], [1, .05, 0], [.5, .04, -.0035], [0, .03, 0], [.5, .022, .0045]]) { P.push(q.x + sx.x * x * L + t.x * y + nz.x * z, q.y + sx.y * x * L + t.y * y + nz.y * z, q.z + sx.z * x * L + t.z * y + nz.z * z); K.push(col(u)); }
+    for (const [x, y, z] of [[0, 1, 5], [1, 2, 5], [2, 3, 5], [3, 4, 5], [4, 0, 5]]) e > 0 ? I.push(o + x, o + y, o + z) : I.push(o + x, o + z, o + y);
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
+  const wave = v => clamp(-v.z - .15) * .13; b.add(g, (v, i) => K[i], { wave, glow: -1 }); b.add(Taper(pts, .008, .003, 36, 5), 0xf6e2b0, { wave, glow: -1 });
+}
+
 /* ---------- 孙悟空：身穿金甲，头戴凤翅金冠，足踏云鞋 ---------- */
 function wukong(o = {}) {
   const { fit = 'armor', eyes = 0xffd23a, cape = true, staff = true, crown = fit === 'armor' } = o;
@@ -146,13 +157,22 @@ function wukong(o = {}) {
     b.add(Tube([[-.09, .115, .225], [-.04, .092, .258], [0, .098, .264], [.04, .092, .258], [.09, .115, .225]], .008, 12, 5), 0x6a1c14);
     for (let i = 0; i < 7; i++) b.add(new T.ConeGeometry(.045, .16, 6), fur, { p: [(i - 3) * .045, .43 - Math.abs(i - 3) * .014, -.02], r: [-.3, 0, -(i - 3) * .22] });
     if (crown) {
-      b.add(Tor(.225, .03), C.gold, { p: [0, .345, -.02], r: [PI / 2 + .12, 0, 0], metal: 1 });
+      // 凤翅紫金冠：凤翅是一片片贴着冠侧、向后收拢的羽片，不向外翘
       b.add(Lathe([[.215, 0], [.2, .06], [.12, .15], [.05, .19], [0, .2]]), C.gold, { p: [0, .34, -.03], metal: 1 });
-      b.add(Sph(.045), C.cinnabar, { p: [0, .41, .185], glow: .4 }); b.add(Tor(.05, .013), C.gold2, { p: [0, .41, .185], metal: 1 });
+      b.add(Tor(.222, .026), C.purple, { p: [0, .352, -.02], r: [PI / 2 - .1, 0, 0], metal: .5 }); b.add(Tor(.224, .012), C.gold, { p: [0, .379, -.022], r: [PI / 2 - .1, 0, 0], metal: 1 }); b.add(Tor(.226, .012), C.gold, { p: [0, .326, -.018], r: [PI / 2 - .1, 0, 0], metal: 1 });
+      for (let i = -4; i < 5; i++) { const q = i * .26; b.add(Sph(.013, 8, 6), C.white, { p: [Math.sin(q) * .25, .352 + Math.cos(q) * .024, Math.cos(q) * .25 - .02], glow: .12 }); }      // 一圈珠
+      for (const [x, y, w, h] of [[0, .465, .05, .08], [.058, .435, .034, .048], [-.058, .435, .034, .048]]) b.add(Sph(1, 14, 10), x ? C.gold2 : C.gold, { p: [x, y, .186 - Math.abs(x) * .25 - (y - .41) * .9], s: [w, h, .022], r: [-.6, x * 3, -x * 5], metal: 1 });      // 冠前云头
+      b.add(Sph(.034), C.cinnabar, { p: [0, .438, .193], glow: .4 }); b.add(Tor(.038, .01), C.gold2, { p: [0, .438, .19], r: [-.45, 0, 0], metal: 1 });
+      b.add(Cyl(.03, .045, .03, 12), C.gold2, { p: [0, .548, -.03], metal: 1 }); b.add(Sph(.042, 14, 10), C.cinnabar, { p: [0, .588, -.03], glow: .12 });      // 顶上绒球
+      const rad = h => kf(h, [[0, .215], [.06, .2], [.15, .12], [.19, .05]], x => x)[0];
       for (const s of [1, -1]) {
-        for (let i = 0; i < 3; i++) b.add(Taper([[s * .16, .37, .1], [s * (.27 + i * .03), .42 + i * .04, .03], [s * (.32 - i * .02), .58 + i * .06, -.06]], .035, .004, 10, 5), i % 2 ? C.gold2 : C.gold, { metal: 1 });      // 凤翅
-        const L = [[s * .07, .5, -.06], [s * .2, .95, -.12], [s * .42, 1.25, -.42], [s * .62, 1.22, -.85], [s * .72, .95, -1.15]];
-        b.add(Taper(L, .024, .008, 40, 6), v => (Math.floor(v.z * -14 + v.y * 9) % 2 ? 0x5a2a18 : 0xe8b04a), { wave: v => clamp(v.y - .5) * .1 + clamp(-v.z - .1) * .14 });     // 雉翎
+        const on = (f, h, o) => V(s * Math.sin(f) * (rad(h) + o), .34 + h, Math.cos(f) * (rad(h) + o) - .03);      // 冠面上的一点
+        for (let k = 0; k < 2; k++) for (let i = 0; i < 6 - k * 2; i++) {      // 羽根、羽梢都落在冠面上，正面看不会支出来
+          const A = on(1.32, .034 + i * .004, .016 + k * .012), B = on(1.32 + (k ? .52 : 1.0) - i * .07, .02 + i * (k ? .021 : .023), .016 + k * .008), z = B.clone().sub(A), L = z.length(), y = A.clone().add(B).multiplyScalar(.5).add(V(0, -.4, .03)).setY(0).normalize(), x = z.clone().normalize().cross(y).normalize(), n = z.clone().normalize().cross(x);
+          b.add(Sph(1, 8, 8), k ? (i % 2 ? C.cinnabar : C.purple) : i % 2 ? C.gold2 : C.gold, { s: [k ? .018 : .022, .009, L * .56], base: new T.Matrix4().makeBasis(x, n, z.normalize()).setPosition(A.add(B).multiplyScalar(.5).addScaledVector(n, .008 * (n.dot(y) > 0 ? 1 : -1))), metal: k ? .4 : 1 });
+        }
+        const e = on(1.3, .036, .032); b.add(Tor(.024, .009, TAU, 14), C.gold, { p: e.toArray(), r: [0, s * 1.3, 0], metal: 1 }); b.add(Sph(.015, 8, 6), C.cinnabar, { p: e.toArray(), glow: .25 });
+        plume(b, [[s * .055, .47, -.17], [s * .085, .59, -.38], [s * .15, .66, -.72], [s * .24, .6, -1.12], [s * .33, .38, -1.48]], s);
       }
     }
     if (fit === 'official') {        // 弼马温的冠
@@ -395,11 +415,14 @@ function buddha() {
       b.add(Sph(.14), 0xfffaf0, { p: [s * .25, 3.78, .6], s: [1.25, .34, .4], r: [0, s * .3, 0] }); b.add(Sph(.055), C.ink, { p: [s * .25, 3.765, .655], s: [1, .75, .4] }); b.add(Sph(.17), gd, { p: [s * .25, 3.84, .575], s: [1.2, .5, .5], r: [0, s * .3, 0], metal: .5 });
       b.add(Tube([[s * .09, 3.95, .69], [s * .27, 4.03, .66], [s * .47, 3.93, .52]], .02, 12, 5), 0x3a2010); }
     b.add(Taper([[0, 3.92, .68], [0, 3.72, .74], [0, 3.62, .8]], .05, .085, 10, 8), gd, { metal: .5 }); b.add(Sph(.035), 0xffffff, { p: [0, 4.05, .7], glow: 1 });
-    b.add(Sph(.13), 0xc8503a, { p: [0, 3.44, .66], s: [1.2, .34, .5] }); b.add(Tube([[-.18, 3.47, .62], [0, 3.445, .73], [.18, 3.47, .62]], .012, 10, 5), 0x6a1c14);
     // 左手结印
     b.add(Taper([[1.0, 2.55, -.1], [1.5, 1.7, .1], [.9, 1.05, .8]], .36, .24, 20, 12), rb); b.add(Sph(.26), gd, { p: [.55, 1.05, 1.05], s: [1.3, .5, 1], metal: .5 });
     b.add(Sph(.36), rb, { p: [-1.02, 2.55, -.1] });
   }));
+  // 嘴：上唇不动，说话时下唇微启
+  const lip = f => { const m = bake(f, { ink: false, cast: false }); m.position.set(0, 3.45, .655); g.add(m); return m; }, dark = lip(b => b.add(Sph(.13, 14, 10), 0x4a120e, { s: [1.02, .5, .42] }));
+  lip(b => { b.add(Sph(.13, 16, 10), 0xc8503a, { p: [0, .012, 0], s: [1.2, .17, .52] }); b.add(Tube([[-.18, .02, -.035], [0, -.005, .073], [.18, .02, -.035]], .012, 10, 5), 0x6a1c14); }); const low = lip(b => b.add(Sph(.13, 16, 10), 0xc8503a, { p: [0, -.012, 0], s: [1.08, .24, .5] }));
+  g.say = k => { low.position.y = 3.45 - .055 * k; dark.scale.y = .1 + .75 * k; dark.position.y = 3.445 - .024 * k; }; g.say(0);
   g.halo = new T.Group(); g.halo.position.set(0, 3.8, -.7); g.add(g.halo);
   g.halo.add(bake(b => { b.add(Tor(1.35, .05, TAU, 64), C.gold, { glow: .7 }); b.add(Tor(1.18, .025, TAU, 64), C.cinnabar, { glow: .5 }); for (let i = 0; i < 24; i++) b.add(new T.ConeGeometry(.07, .34, 4), i % 2 ? C.gold : 0xff9a4a, { p: [Math.cos(i / 24 * TAU) * 1.55, Math.sin(i / 24 * TAU) * 1.55, 0], r: [0, 0, i / 24 * TAU - PI / 2], glow: .8 }); }, { cast: false }));
   const d = new T.Mesh(new T.CircleGeometry(1.35, 48), new T.MeshBasicMaterial({ color: 0xffdc90, transparent: true, opacity: .3, depthWrite: false })); d.position.z = -.02; g.halo.add(d);

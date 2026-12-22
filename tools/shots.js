@@ -8,7 +8,7 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
   p.on('pageerror', e => console.log('PAGEERROR', e.message, (e.stack || '').split('\n')[1])); p.on('console', m => { if (m.type() === 'error' || (m.type() === 'warning' && !/GPU stall|deprecated/.test(m.text()))) console.log(m.type(), m.text().slice(0, 600)); });
   await p.goto(`http://localhost:${sv.address().port}/`); await p.waitForFunction('window.FILM&&FILM.ready', null, { timeout: 60000 });
   await p.evaluate(() => { FILM.hold = true; FILM.started = true; document.body.classList.add('started', 'idle', 'playing'); });
-  const info = await p.evaluate(() => SCENES.map(s => ({ id: s.id, t0: s.t0, dur: s.dur, cam: s.cam.map(c => c[0]) })));
+  const info = await p.evaluate(() => SCENES.map(s => ({ id: s.id, t0: s.t0, dur: s.dur, cam: s.cam.map(c => toFilm(s.hold, c[0])) })));
   const want = spec.split(';').flatMap(x => { const [id, ts] = x.split(':'); return info.filter(s => id === 'all' || s.id === id).map(s => [s, ts ? ts.split(',').map(Number) : s.cam.map((c, i) => (c + (s.cam[i + 1] ?? s.dur)) / 2)]); });
   for (const [s, ts] of want) for (const t of ts) { const r = await p.evaluate(([a, t]) => { const n = performance.now(); try { FILM.t = a + t; FILM.draw(); } catch (e) { return 'ERR ' + e.stack.split('\n').slice(0, 3).join(' '); } return `${FILM.R.info.programs.length}prog ${Math.round(performance.now() - n)}ms`; }, [s.t0, t]);
     await p.screenshot({ path: path.join(out, `${String(info.indexOf(s)).padStart(2, '0')}_${s.id}_${t.toFixed(1).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 80 }); if (/ERR/.test(r)) console.log(s.id, t, r); }

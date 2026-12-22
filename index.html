@@ -92,7 +92,7 @@ body:not(.ready) #go{opacity:.5;pointer-events:none}
   <div id="title"><b>大闹天宫</b><span>据吴承恩《西游记》第四回至第七回</span></div>
   <div id="card"></div><div id="place"></div><div id="sub" aria-live="off"></div>
   <div id="end"><b>剧终</b><span>毕竟不知何年何月，方满灾殃</span></div>
-  <div id="poster"><h1>大闹天宫</h1><p id="msg">据《西游记》第四回至第七回。从弼马温到五行山，台词依原著。放映时有锣鼓声。</p><div><button id="go">开锣</button><button id="read">剧本</button></div></div>
+  <div id="poster"><h1>大闹天宫</h1><p id="msg">据《西游记》第四回至第七回。从弼马温到五行山，台词依原著。放映时有配音和锣鼓声。</p><div><button id="go">开锣</button><button id="read">剧本</button></div></div>
   <div id="ctl">
     <div id="bar" role="slider" tabindex="0" aria-label="进度" aria-valuemin="0"><div id="segs"></div><div id="fill"></div><div id="tip"></div></div>
     <div id="row">
@@ -100,7 +100,7 @@ body:not(.ready) #go{opacity:.5;pointer-events:none}
       <button id="prev" aria-label="上一场"><svg viewBox="0 0 24 24"><path d="M19 5v14l-10-7zM5 5h3v14H5z"/></svg></button>
       <button id="next" aria-label="下一场"><svg viewBox="0 0 24 24"><path d="M5 5v14l10-7zM16 5h3v14h-3z"/></svg></button>
       <span id="time"></span>
-      <button id="tocb" aria-expanded="false">剧本</button><button id="subb">字幕</button><button id="voice" title="借用本机的中文语音朗读台词">配音</button><button id="mute">声音</button>
+      <button id="tocb" aria-expanded="false">剧本</button><button id="subb">字幕</button><button id="voice" title="角色配音">配音</button><button id="mute">声音</button>
       <button id="full" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg></button>
     </div>
   </div>
@@ -113,6 +113,7 @@ body:not(.ready) #go{opacity:.5;pointer-events:none}
 <script src="js/stage.js"></script>
 <script src="js/scenes1.js"></script>
 <script src="js/scenes2.js"></script>
+<script src="voice/index.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/main.js"></script>
 </body>

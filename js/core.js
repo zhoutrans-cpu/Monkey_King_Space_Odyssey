@@ -77,7 +77,7 @@ const INK = new T.ShaderMaterial({
     vD=d; vG=aFx.x; if(aFx.x>.01) mv.xyz-=nn*.02;
     gl_Position=projectionMatrix*mv; }`,
   fragmentShader: `uniform vec3 uInk,uFogC; uniform float uFogN,uFogF; varying float vD; varying float vG;
-  void main(){ if(vG>.01) discard; gl_FragColor=vec4(mix(uInk,uFogC,smoothstep(uFogN,uFogF,vD)),1.); }`
+  void main(){ if(abs(vG)>.01) discard; gl_FragColor=vec4(mix(uInk,uFogC,smoothstep(uFogN,uFogF,vD)),1.); }`
 });
 
 /* ---------- 几何捷径 ---------- */
@@ -89,7 +89,7 @@ const Cap = (r, h, n = 12) => memo(`p${r},${h},${n}`, () => new T.CapsuleGeometr
 const Tor = (r, q, arc = TAU, n = 28) => memo(`t${r},${q},${arc},${n}`, () => new T.TorusGeometry(r, q, 8, n, arc));
 const Lathe = (pts, n = 24) => new T.LatheGeometry(pts.map(p => new T.Vector2(p[0], p[1])), n);
 const Tube = (pts, r, n = 24, m = 7) => new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p => V(...p))), n, r, m);
-/* 渐细的管（雉翎、尾巴、角） */
+/* 渐细的管（尾巴、飘带、须） */
 function Taper(pts, r0, r1, n = 24, m = 7) {
   const c = new T.CatmullRomCurve3(pts.map(p => V(...p))), g = new T.TubeGeometry(c, n, 1, m), p = g.attributes.position, q = V();
   for (let i = 0; i <= n; i++) { c.getPointAt(i / n, q); const r = lerp(r0, r1, i / n);
@@ -102,7 +102,7 @@ function Taper(pts, r0, r1, n = 24, m = 7) {
 const _m = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _n3 = new T.Matrix3(), _v = V(), _c = new T.Color();
 class Bake {
   constructor() { this.P = []; this.N = []; this.S = []; this.C = []; this.F = []; this.I = []; this.n = 0; }
-  /* o: p 位置, r 旋转, s 缩放, glow 自发光, metal 金属, wave 飘动(数或函数), fn 顶点变形, base 父矩阵 */
+  /* o: p 位置, r 旋转, s 缩放, glow 自发光(-1 为不描墨线), metal 金属, wave 飘动(数或函数), fn 顶点变形, base 父矩阵 */
   add(g, color, o = {}) {
     const s = o.s ?? 1, S = typeof s === 'number' ? [s, s, s] : s, r = o.r || [0, 0, 0];
     _m.compose(V(...(o.p || [0, 0, 0])), _q.setFromEuler(_e.set(r[0], r[1], r[2], r[3] || 'XYZ')), V(...S));

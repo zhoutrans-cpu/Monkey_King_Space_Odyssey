@@ -11,6 +11,9 @@ const ENV = {
   buddha: { exp: .74, sky: [0x7a4a2a, 0xf6d28a, 0xf3dcae], sun: [.35, .8, .7], sunC: 0xfff0c8, sunI: 3.0, hemi: [0xffe6c0, 0xd89a68, 1.45], fog: [0xf2d6a0, 45, 230], cloud: 0xfff4d8, cloudK: .9, disc: [0, .3, -1], discR: .22, discC: 0xffe6a8 },
   edge: { sky: [0x1c2f5a, 0x8a7ab0, 0xe8a890], sun: [.6, .6, .6], sunC: 0xffe0d0, sunI: 2.8, hemi: [0xb0b0e0, 0xc08a80, 1.3], fog: [0x9a86b0, 30, 130], cloud: 0xf0c0c0, cloudK: .8, stars: .8 },
 };
+/* 台词长的地方，画面放慢等它。hold: [[起, 止, 多出的秒数], ...]，起止用编排时间（镜头、动作、音效）；台词和 dur 用放映时间 */
+const toBeat = (H, t) => { for (const [a, b, x] of H || []) { if (t >= b + x) t -= x; else { if (t > a) t = a + (t - a) * (b - a) / (b - a + x); break; } } return t; };
+const toFilm = (H, t) => { let add = 0; for (const [a, b, x] of H || []) add += x * clamp((t - a) / (b - a)); return t + add; };
 const SCENES = [];
 const scene = d => SCENES.push(d);
 
@@ -23,7 +26,7 @@ class Stage {
     this.fill = new T.DirectionalLight(0xfff0e0, e.fill ?? .6); s.add(this.fill, this.fill.target);
     this.cam = new T.PerspectiveCamera(40, 16 / 9, .1, 900); this.fx = new FX(); this.fx.cam = this.cam; s.add(this.fx);
     this.actors = []; this.trails = []; this.sfx = [...(d.sfx || [])]; this.shakes = [...(d.shakes || [])]; this.shadow = d.shadow || [0, 0, 0, 13]; this.flashes = d.flashes || [];
-    this.update = d.build(this);
+    this.update = d.build(this); if (d.hold) this.sfx = this.sfx.map(([t, ...r]) => [toFilm(d.hold, t), ...r]);
   }
   add(...o) { o.forEach(x => this.scene.add(x)); return o[0]; }
   act(a, name) { if (name) a.name = name; this.actors.push(a); this.scene.add(a); return a; }
@@ -41,7 +44,7 @@ class Stage {
   }
   /* 镜头表：[t, 位置, 看点, 末位置, 末看点, 视角] */
   camera(t, asp) {
-    const L = this.d.cam; let i = 0; while (i < L.length - 1 && L[i + 1][0] <= t) i++; const s = L[i], e = L[i + 1] ? L[i + 1][0] : this.dur, k = lin(t, s[0], e), kk = lerp(k, smooth(k), .6);
+    const L = this.d.cam; let i = 0; while (i < L.length - 1 && L[i + 1][0] <= t) i++; const s = L[i], e = L[i + 1] ? L[i + 1][0] : toBeat(this.d.hold, this.dur), k = lin(t, s[0], e), kk = lerp(k, smooth(k), .6);
     const P = s[1], Q = s[2], P2 = s[3] || P, Q2 = s[4] || Q; let p, q, f = s[5] || 38;
     if (typeof P === 'function') { const r = P(t, k); p = r[0]; q = r[1]; f = r[2] || f; } else { p = P.map((v, j) => lerp(v, P2[j], kk)); q = Q.map((v, j) => lerp(v, Q2[j], kk)); }
     let sh = 0; for (const [a, m] of this.shakes) if (t >= a && t < a + .7) sh += m * Math.exp(-(t - a) * 6);
@@ -50,8 +53,9 @@ class Stage {
     if (asp < 1.6) f = Math.min(88, 2 * Math.atan(Math.tan(f * PI / 360) * Math.min(1.6 / asp, 2.1)) * 180 / PI);
     this.cam.fov = f; this.cam.aspect = asp; this.cam.updateProjectionMatrix(); this.shot = i;
   }
-  tick(t, asp, speaker) {
-    this.fx.begin(); for (const a of this.actors) a.talkK = speaker && a.name === speaker ? 1 : 0;
+  tick(t, asp, speaker, open = 0) {
+    t = toBeat(this.d.hold, t);
+    this.fx.begin(); for (const a of this.actors) { a.talkK = speaker && a.name === speaker ? open : 0; a.say?.(a.talkK); }
     this.camera(t, asp); this.cam.updateMatrixWorld(); this.sky.position.copy(this.cam.position);
     this.update(t); this.fill.position.copy(this.cam.position).y += 2; this.cam.getWorldDirection(_v); this.fill.target.position.copy(this.cam.position).addScaledVector(_v, 5);
     for (const [q, p, o] of this.hits || []) { this.fx.burst(t, q, p, o); if (o.ring) this.fx.ring(t, q, p, { r: o.ring, color: o.color }); }
