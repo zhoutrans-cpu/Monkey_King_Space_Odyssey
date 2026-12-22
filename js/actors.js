@@ -75,6 +75,7 @@ class Actor extends T.Group {
     [P.lL, P.lR].forEach((a, i) => { const m = this.leg[i]; m.a.rotation.set(a[0], 0, m.s * a[1]); m.e.rotation.x = a[2]; });
     this.wp.rotation.set(...P.wp);
     const k = this.talkK; this.head.rotation.x -= .07 * k; this.jaw.rotation.x = .42 * k; if (this.mouth) this.mouth.scale.set(1 - .12 * k, .25 + 1.45 * k, 1);
+    if (this.plume) this.plume.rotation.x = -Math.sin(P.body[0] + P.torso[0] + P.head[0]); if (this.tail) this.tail.rotation.x = -ramp(P.body[0], .8, 1.4) * (P.body[0] + .6);      // 趴下时尾巴平拖在地上，不从头后面翘出来
     if (this.trail) { this.updateMatrixWorld(true); }
   }
   at(x, y, z, ry) { this.position.set(x, y, z); if (ry !== undefined) this.rotation.y = ry; return this; }
@@ -148,15 +149,17 @@ function wukong(o = {}) {
       b.add(Sph(.075, 14, 10), C.cinnabar, { p: [s * .09, .268, .178], s: [1.3, 1.22, .62], r: [0, s * .35, s * .4] });
       b.add(Sph(.052, 14, 10), eyes, { p: [s * .083, .262, .222], s: [1.1, .82, .5], r: [0, s * .3, s * .2], glow: .35 });
       b.add(Sph(.027, 10, 8), C.ink, { p: [s * .076, .262, .246], s: [.9, 1.1, .5] });
-      b.add(Taper([[s * .03, .325, .225], [s * .1, .365, .2], [s * .17, .4, .13]], .02, .004, 8, 5), 0xfff2cc, {});
+      b.add(Taper([[s * .034, .309, .236], [s * .07, .33, .236], [s * .11, .341, .216], [s * .143, .336, .19]], .0135, .007, 12, 7), 0x4a2212);      // 墨眉：贴着眉骨，眉梢收圆，不外翘
       b.add(Sph(.075, 14, 10), fur, { p: [s * .245, .22, -.02], s: [.4, 1.15, .9] }); b.add(Sph(.05, 12, 8), C.pink, { p: [s * .262, .22, .005], s: [.4, 1.1, .8] });
-      for (let i = 0; i < 4; i++) b.add(new T.ConeGeometry(.04, .17, 6), C.fur2, { p: [s * (.19 + i * .006), .17 - i * .045, .055 - i * .012], r: [.25, 0, -s * (1.75 + i * .28)] });
+      for (let i = 0; i < 4; i++) b.add(new T.ConeGeometry(.042, .15, 6), mix(C.fur, C.fur2, .3), { p: [s * (.185 + i * .006), .17 - i * .045, .055 - i * .012], r: [.25, 0, -s * (1.95 + i * .26)] });      // 腮毛
       b.add(Sph(.014, 8, 6), 0x7a2c1c, { p: [s * .022, .17, .262] });
     }
     b.add(Sph(.035, 10, 8), 0xe89a72, { p: [0, .185, .245], s: [1.1, .7, .7] });
     b.add(Tube([[-.09, .115, .225], [-.04, .092, .258], [0, .098, .264], [.04, .092, .258], [.09, .115, .225]], .008, 12, 5), 0x6a1c14);
     for (let i = 0; i < 7; i++) b.add(new T.ConeGeometry(.045, .16, 6), fur, { p: [(i - 3) * .045, .43 - Math.abs(i - 3) * .014, -.02], r: [-.3, 0, -(i - 3) * .22] });
-    if (crown) {
+  }));
+  if (crown) {
+    const cr = bake(b => {
       // 凤翅紫金冠：凤翅是一片片贴着冠侧、向后收拢的羽片，不向外翘
       b.add(Lathe([[.215, 0], [.2, .06], [.12, .15], [.05, .19], [0, .2]]), C.gold, { p: [0, .34, -.03], metal: 1 });
       b.add(Tor(.222, .026), C.purple, { p: [0, .352, -.02], r: [PI / 2 - .1, 0, 0], metal: .5 }); b.add(Tor(.224, .012), C.gold, { p: [0, .379, -.022], r: [PI / 2 - .1, 0, 0], metal: 1 }); b.add(Tor(.226, .012), C.gold, { p: [0, .326, -.018], r: [PI / 2 - .1, 0, 0], metal: 1 });
@@ -172,14 +175,14 @@ function wukong(o = {}) {
           b.add(Sph(1, 8, 8), k ? (i % 2 ? C.cinnabar : C.purple) : i % 2 ? C.gold2 : C.gold, { s: [k ? .018 : .022, .009, L * .56], base: new T.Matrix4().makeBasis(x, n, z.normalize()).setPosition(A.add(B).multiplyScalar(.5).addScaledVector(n, .008 * (n.dot(y) > 0 ? 1 : -1))), metal: k ? .4 : 1 });
         }
         const e = on(1.3, .036, .032); b.add(Tor(.024, .009, TAU, 14), C.gold, { p: e.toArray(), r: [0, s * 1.3, 0], metal: 1 }); b.add(Sph(.015, 8, 6), C.cinnabar, { p: e.toArray(), glow: .25 });
-        plume(b, [[s * .055, .47, -.17], [s * .085, .59, -.38], [s * .15, .66, -.72], [s * .24, .6, -1.12], [s * .33, .38, -1.48]], s);
       }
-    }
-    if (fit === 'official') {        // 弼马温的冠
-      b.add(Lathe([[.235, 0], [.24, .08], [.2, .12], [.2, .24], [.1, .3], [0, .3]]), C.black, { p: [0, .32, -.03] });
-      for (const s of [1, -1]) b.add(Sph(.12, 14, 8), C.black, { p: [s * .34, .4, -.1], s: [1.4, .36, .12] });
-      b.add(Box(.08, .08, .02), C.jade, { p: [0, .37, .2] });
-    }
+    }); cr.position.y = .024; a.head.add(cr);
+    // 雉翎插在冠后，头怎么低，翎子都向后拖着，不会直竖起来
+    a.plume = new T.Group(); a.plume.position.set(0, .494, -.17); const m = bake(b => { for (const s of [1, -1]) plume(b, [[s * .055, .47, -.17], [s * .085, .59, -.38], [s * .15, .66, -.72], [s * .24, .6, -1.12], [s * .33, .38, -1.48]], s); }); m.position.set(0, -.47, .17); a.plume.add(m); a.head.add(a.plume);
+  }
+  if (fit === 'official') a.head.add(bake(b => {      // 弼马温的冠：软脚幞头，两条软带垂在脑后，左右不出翅
+    b.add(Lathe([[.235, 0], [.24, .08], [.2, .12], [.2, .24], [.1, .3], [0, .3]]), C.black, { p: [0, .345, -.03] }); b.add(Box(.08, .08, .02), C.jade, { p: [0, .397, .2] });
+    b.add(Sph(.05, 12, 8), C.black, { p: [0, .42, -.25], s: [1.3, .8, .8] }); for (const s of [1, -1]) b.add(Taper([[s * .02, .42, -.26], [s * .07, .36, -.31], [s * .09, .2, -.33], [s * .1, .02, -.33]], .022, .034, 16, 8), C.black, { wave: v => clamp(.4 - v.y) * .06 });
   }));
   a.jaw.add(bake(b => { b.add(Sph(.1, 14, 10), 0xf0b488, { p: [0, -.05, .085], s: [1, .55, .9] }); b.add(Sph(.07, 12, 8), 0x7a1c18, { p: [0, -.025, .1], s: [1, .3, .8] }); }));
   // 躯干
@@ -202,8 +205,8 @@ function wukong(o = {}) {
       for (let i = 0; i < 6; i++) { const q = i / 6 * TAU + .5; b.add(Box(.15, .27, .025), i % 2 ? C.gold : C.gold2, { p: [Math.sin(q) * .245, -.1, Math.cos(q) * .22], r: [-.25, q, 0], metal: .9 }); } }
     else if (fit === 'bare') b.add(Lathe([[.19, .03], [.25, -.24], [.24, -.25]], 20), 0xb8862e, { wave: v => clamp(-v.y) * .05 });
     else b.add(Lathe([[.19, .06], [.24, -.2], [.33, -.62], [.32, -.64]], 26), v => v.y < -.55 ? C.gold : cloth, { wave: v => clamp(-v.y) * .05 });
-    if (o.tail !== false) b.add(Taper([[0, 0, -.14], [0, -.12, -.36], [.06, .05, -.62], [.12, .38, -.72], [.02, .6, -.62], [-.08, .56, -.5]], .042, .024, 30, 7), fur, { wave: v => clamp(-v.z - .2) * .08 });
   }));
+  if (o.tail !== false) { a.tail = new T.Group(); a.tail.position.set(0, 0, -.14); a.tail.add(bake(b => b.add(Taper([[0, 0, 0], [0, -.12, -.22], [.06, .05, -.48], [.12, .38, -.58], [.02, .6, -.48], [-.08, .56, -.36]], .042, .024, 30, 7), fur, { wave: v => clamp(-v.z - .06) * .08 }))); a.body.add(a.tail); }
   a.arm.forEach(m => {
     m.a.add(bake(b => { b.add(Cap(.07, .2), fit === 'bare' ? fur : arm ? C.red : cloth, { p: [0, -.13, 0] }); if (arm) b.add(Tor(.075, .02), C.gold, { p: [0, -.22, 0], r: [PI / 2, 0, 0], metal: 1 }); }));
     m.e.add(bake(b => { b.add(Cap(.056, .17), fur, { p: [0, -.12, 0] }); if (arm) b.add(Cyl(.075, .062, .17, 14), C.gold, { p: [0, -.13, 0], metal: 1 }); else if (fit !== 'bare') b.add(Cyl(.07, .15, .24, 14), cloth, { p: [0, -.09, 0], wave: .02 });
